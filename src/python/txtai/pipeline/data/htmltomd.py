@@ -8,7 +8,7 @@ from textwrap import indent
 
 # Conditional import
 try:
-    from bs4 import BeautifulSoup, NavigableString
+    from bs4 import BeautifulSoup, NavigableString, Tag
 
     SOUP = True
 except ImportError:
@@ -77,6 +77,10 @@ class HTMLToMarkdown(Pipeline):
             # Skip article sections without paragraphs or already included in a parent section
             if not article or (node.find("p") and not node.find_parent(article)):
                 nodes.append(self.process(node, article))
+
+        # HTML fragment without a body element, process its top-level elements as the body
+        if not nodes and not article and self.isfragment(soup):
+            nodes.append(self.process(soup, article))
 
         # Return extracted text, fallback to default text extraction if no nodes found
         return "\n".join(self.metadata(soup) + nodes) if nodes else self.default(soup)
@@ -416,6 +420,21 @@ class HTMLToMarkdown(Pipeline):
         """
 
         return children and (node.name in ("div", "body", "article") or not any(isinstance(x, NavigableString) for x in children))
+
+    def isfragment(self, soup):
+        """
+        Checks if the parsed document is an HTML fragment, i.e. it only has elements at the top level and no html, head or body element.
+        Plain text and Markdown with inline HTML have top-level text and are handled by the default text handler.
+
+        Args:
+            soup: BeautifulSoup object
+
+        Returns:
+            True if this is an HTML fragment, False otherwise
+        """
+
+        children = self.children(soup)
+        return bool(children) and all(isinstance(x, Tag) for x in children) and not soup.find(["html", "head"])
 
     def children(self, node):
         """

@@ -88,6 +88,23 @@ class TestTextractor(unittest.TestCase):
         # Check number of sections is as expected
         self.assertEqual(len(sections), 2)
 
+    def testFragment(self):
+        """
+        Test HTML fragments without a body element are parsed the same as a full document
+        """
+
+        textractor = Textractor()
+
+        fragment = "<h1>Title</h1><p>First paragraph</p><ul><li>One</li><li>Two</li></ul>"
+        expected = "# Title\nFirst paragraph\n- One\n- Two"
+
+        self.assertEqual(textractor(fragment), expected)
+        self.assertEqual(textractor(f"<html><body>{fragment}</body></html>"), expected)
+        self.assertEqual(textractor("<div><p>First</p><p>Second</p></div>"), "First\nSecond")
+
+        # Plain text and Markdown with inline HTML use the default text handler
+        self.assertEqual(textractor("Text with <b>bold</b> words"), "Text with bold words")
+
     def testDocling(self):
         """
         Test docling backend
